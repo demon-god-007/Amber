@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amber | Red Storm</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght=300;500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        // --- HIGH RED DOMINANT PALETTE ---
+                        brand: {
+                            DEFAULT: '#ff0000', // Pure Red
+                            dark: '#8a0000',
+                            glow: '#ff3333'
+                        },
+                        // Accents (Kept as requested)
+                        accent: {
+                            blue: '#00ccff',
+                            green: '#00ff66',
+                            yellow: '#ffcc00'
+                        },
+                        dark: {
+                            bg: '#020202',
+                            surface: '#0d0d0d',
+                            border: '#330000'
+                        }
+                    },
+                    fontFamily: {
+                        display: ['Orbitron', 'sans-serif'],
+                        body: ['Rajdhani', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        }
+                    },
+                    boxShadow: {
+                        'red-glow': '0 0 20px rgba(255, 0, 0, 0.5)',
+                        'neon': '0 0 10px theme("colors.brand.DEFAULT"), 0 0 20px theme("colors.brand.DEFAULT")'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            margin: 0;
+            overflow-x: hidden;
+            background-color: #020202;
+            color: white;
+            perspective: 1200px; /* Global perspective for 3D feel */
+        }
+
+        /* 3D Canvas Background */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            /* Dark red gradient background */
+            background: radial-gradient(circle at center, #1a0000 0%, #000000 100%);
+        }
+
+        /* Red Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0a0a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #ff0000;
+            border-radius: 4px;
+            box-shadow: 0 0 10px #ff0000;
+        }
+
+        /* Enhanced Glassmorphism */
+        .glass-panel {
+            background: rgba(10, 0, 0, 0.7); /* Red tinted glass */
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 0, 0, 0.2);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        /* 3D Tilt Card - High Depth */
+        .tilt-card {
+            transform-style: preserve-3d;
+            transform: perspective(1000px);
+            transition: transform 0.1s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+        
+        .tilt-card:hover {
+            box-shadow: 0 0 30px rgba(255, 0, 0, 0.4);
+            border-color: #ff0000;
+            z-index: 10;
+        }
+        
+        .tilt-content {
+            transform: translateZ(40px); /* Deeper pop-out */
+        }
+        
+        /* Text Effects */
+        .text-glow {
+            text-shadow: 0 0 10px #ff0000;
+        }
+        
+        .text-gradient-red {
+            background: linear-gradient(to right, #ff0000, #ff6600);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        /* Modals & Sidebars */
+        .modal-content, .cart-sidebar {
+            background: rgba(5, 5, 5, 0.95);
+            border: 1px solid #ff0000;
+            box-shadow: 0 0 50px rgba(255, 0, 0, 0.1);
+        }
+        
+        .cart-sidebar {
+            transform: translateX(100%);
+            transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .cart-sidebar.show {
+            transform: translateX(0);
+        }
+        
+        /* Toast Animation */
+        .toast {
+            transform: translateX(150%);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .toast.show {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body class="font-body selection:bg-brand selection:text-white">
+
+    <!-- Three.js Background -->
+    <div id="canvas-container"></div>
+
+    <!-- Navigation -->
+    <nav class="fixed w-full z-50 glass-panel border-b border-brand-dark/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <div class="flex items-center gap-3 group cursor-pointer">
+                    <!-- Custom SVG Icon for Logo -->
+                    <div class="relative">
+                        <svg class="text-brand w-8 h-8 animate-pulse-fast" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                            <rect class="opacity-30" x="1" y="1" width="22" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+                            <path d="M7 7h10v10H7V7zm2 2v6h6V9H9z" fill="currentColor"/>
+                        </svg>
+                        <div class="absolute inset-0 bg-brand blur-lg opacity-50 animate-pulse-fast"></div>
+                    </div>
+                    <span class="font-display font-black text-3xl tracking-widest text-white">AM<span class="text-brand">BER</span></span>
+                </div>
+                
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-8">
+                        <a href="#home" class="text-gray-300 hover:text-brand hover:text-glow transition-all px-3 py-2 rounded-md text-lg font-bold">BASE</a>
+                        <a href="#products" class="text-gray-300 hover:text-accent-blue hover:shadow-[0_0_10px_#00ccff] transition-all px-3 py-2 rounded-md text-lg font-bold">GEAR</a>
+                        <a href="#features" class="text-gray-300 hover:text-accent-green hover:shadow-[0_0_10px_#00ff66] transition-all px-3 py-2 rounded-md text-lg font-bold">INTEL</a>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-4">
+                    <!-- Cart -->
+                    <button id="cart-button" class="relative group p-2 transition-transform hover:scale-110" onclick="toggleCartModal()">
+                        <span class="text-xl text-white group-hover:text-brand transition-colors">CART</span>
+                        <span id="cart-count" class="absolute -top-1 -right-1 bg-brand text-black text-xs font-bold px-1.5 py-0.5 rounded shadow-red-glow">0</span>
+                    </button>
+                    
+                    <!-- Auth -->
+                    <div id="auth-controls" class="hidden sm:block">
+                        <button id="login-button" onclick="toggleAuthModal(false)" class="bg-brand/10 border border-brand text-brand hover:bg-brand hover:text-black px-6 py-2 skew-x-[-10deg] transition-all font-bold shadow-[0_0_10px_rgba(255,0,0,0.3)] hover:shadow-[0_0_20px_#ff0000]">
+                            <span class="block skew-x-[10deg]">LOGIN</span>
+                        </button>
+                        
+                        <div id="user-menu" class="hidden relative group">
+                            <button class="bg-dark-surface border border-brand/50 text-white px-6 py-2 skew-x-[-10deg] transition-all hover:bg-brand hover:text-black">
+                                <span class="block skew-x-[10deg] flex items-center gap-2">
+                                    <span class="font-mono text-sm">[USER]</span>
+                                    <span id="user-id-display">OPERATIVE</span>
+                                </span>
+                            </button>
+                            <div class="absolute right-0 mt-2 w-48 glass-panel rounded shadow-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none group-hover:pointer-events-auto border border-brand/20">
+                                <button onclick="handleSignOut()" class="w-full text-left px-4 py-2 text-brand hover:text-white hover:bg-brand/20 transition-colors font-bold">
+                                    Sign Out
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Auth Modal -->
+    <div id="auth-modal" class="hidden fixed inset-0 z-[100] bg-black/90 backdrop-blur-xl flex items-center justify-center p-4">
+        <div class="modal-content max-w-lg w-full p-8 relative rounded-none border-l-4 border-r-4 border-brand shadow-red-glow">
+            <button onclick="toggleAuthModal(false)" class="absolute top-4 right-4 text-gray-500 hover:text-brand transition-colors text-2xl font-bold">
+                [X]
+            </button>
+            
+            <h3 id="auth-title" class="text-4xl font-display font-black text-white mb-2 text-center tracking-tighter text-glow">SYSTEM <span class="text-brand">ENTRY</span></h3>
+            <div class="h-px w-full bg-gradient-to-r from-transparent via-brand to-transparent mb-8"></div>
+
+            <form id="auth-form" onsubmit="event.preventDefault();">
+                <div class="mb-4 group">
+                    <label class="block text-xs font-bold text-brand mb-1 uppercase tracking-wider group-hover:text-white transition-colors">Identity Protocol (Email)</label>
+                    <input type="email" id="auth-email" required placeholder="user@net.com"
+                           class="w-full p-3 bg-black border border-brand/30 focus:border-brand focus:shadow-red-glow rounded-none text-white transition-all outline-none">
+                </div>
+                <div class="mb-8 group">
+                    <label class="block text-xs font-bold text-brand mb-1 uppercase tracking-wider group-hover:text-white transition-colors">Access Code (Password)</label>
+                    <input type="password" id="auth-password" required placeholder="••••••"
+                           class="w-full p-3 bg-black border border-brand/30 focus:border-brand focus:shadow-red-glow rounded-none text-white transition-all outline-none">
+                </div>
+                
+                <p id="auth-message" class="text-center text-sm mb-4 hidden"></p>
+
+                <button id="auth-submit-btn" onclick="handleAuthSubmit()" class="w-full bg-brand text-black font-black py-4 skew-x-[-10deg] hover:bg-white hover:text-brand transition-all shadow-red-glow">
+                    <span class="block skew-x-[10deg] text-xl tracking-[0.2em]">AUTHENTICATE</span>
+                </button>
+            </form>
+
+            <p class="mt-6 text-center text-gray-500 text-sm">
+                <span id="auth-toggle-text">Unregistered Entity?</span>
+                <button id="auth-toggle-btn" onclick="toggleAuthModal(true)" class="text-accent-yellow hover:text-white font-bold ml-1 transition-colors uppercase">Initialize Registration</button>
+            </p>
+        </div>
+    </div>
+
+    <!-- CART SIDEBAR -->
+    <div id="cart-modal" class="fixed inset-0 z-[90] pointer-events-none">
+        <div id="cart-backdrop" class="absolute inset-0 bg-black/80 backdrop-blur-sm opacity-0 transition-opacity duration-300" onclick="toggleCartModal()"></div>
+        
+        <div id="cart-sidebar" class="cart-sidebar absolute right-0 top-0 h-full w-full max-w-md bg-dark-bg border-l border-brand p-0 flex flex-col shadow-2xl pointer-events-auto">
+            
+            <div class="p-6 border-b border-brand/20 bg-brand/5">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-2xl font-display font-bold text-white flex items-center gap-2">
+                        CARGO <span class="text-brand">HOLD</span>
+                    </h3>
+                    <button onclick="toggleCartModal()" class="text-gray-500 hover:text-brand transition-colors p-2 text-xl font-bold">
+                        [CLOSE]
+                    </button>
+                </div>
+            </div>
+
+            <div id="cart-items-list" class="flex-grow overflow-y-auto p-6 space-y-4">
+                <p class="text-gray-600 text-center mt-10 font-mono text-sm">// NO CARGO DETECTED //</p>
+            </div>
+
+            <div class="p-6 border-t border-brand/20 bg-brand/5">
+                <div class="flex justify-between items-center mb-6">
+                    <span class="text-xl font-display text-gray-400">Total Credits</span>
+                    <span id="cart-total" class="text-3xl font-bold text-brand text-glow">₹0.00</span>
+                </div>
+
+                <button id="checkout-button" onclick="showCheckoutModal()" class="w-full bg-accent-green hover:bg-white hover:text-black text-black font-bold py-4 skew-x-[-5deg] transition-all shadow-[0_0_20px_rgba(0,255,100,0.3)]">
+                    <span class="block skew-x-[5deg] text-lg tracking-widest">TRANSMIT ORDER</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CHECKOUT MODAL -->
+    <div id="checkout-modal" class="hidden fixed inset-0 z-[100] bg-black/90 backdrop-blur-lg flex items-center justify-center p-4">
+        <div class="modal-content bg-black border border-brand max-w-5xl w-full p-0 relative rounded-lg shadow-2xl overflow-hidden flex flex-col md:flex-row h-[85vh]">
+            
+            <!-- Left Side: Form -->
+            <div class="w-full md:w-2/3 p-8 overflow-y-auto bg-dark-surface">
+                <h3 class="text-2xl font-display font-bold text-white mb-6 flex items-center gap-2 border-b border-brand/30 pb-4">
+                    DEPLOYMENT <span class="text-accent-yellow">DATA</span>
+                </h3>
+
+                <form id="shipping-form" onsubmit="event.preventDefault(); handlePurchase()" class="space-y-6">
+                    <div class="grid grid-cols-2 gap-6">
+                        <div class="group">
+                            <label class="block text-xs font-mono text-brand mb-2 group-focus-within:text-white transition-colors">OPERATIVE NAME</label>
+                            <input type="text" id="checkout-name" required placeholder="John Doe"
+                                class="w-full bg-black border border-gray-800 focus:border-brand p-4 text-white outline-none transition-colors">
+                        </div>
+                        <div class="group">
+                            <label class="block text-xs font-mono text-brand mb-2 group-focus-within:text-white transition-colors">COMM-LINK (PHONE)</label>
+                            <input type="tel" id="checkout-phone" required placeholder="+91..."
+                                class="w-full bg-black border border-gray-800 focus:border-brand p-4 text-white outline-none transition-colors">
+                        </div>
+                    </div>
+                    <div class="group">
+                        <label class="block text-xs font-mono text-brand mb-2 group-focus-within:text-white transition-colors">DROP COORDINATES</label>
+                        <input type="text" id="checkout-address" required placeholder="Sector 7, Neo-Tokyo..."
+                            class="w-full bg-black border border-gray-800 focus:border-brand p-4 text-white outline-none transition-colors">
+                    </div>
+                    <div class="grid grid-cols-2 gap-6">
+                        <div class="group">
+                            <label class="block text-xs font-mono text-brand mb-2 group-focus-within:text-white transition-colors">ZONE CODE</label>
+                            <input type="text" id="checkout-pincode" required placeholder="110001"
+                                class="w-full bg-black border border-gray-800 focus:border-brand p-4 text-white outline-none transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-mono text-gray-500 mb-2">REGION</label>
+                            <input type="text" id="checkout-country" value="India" disabled
+                                class="w-full bg-black border border-gray-800 text-gray-600 p-4 cursor-not-allowed">
+                        </div>
+                    </div>
+
+                    <h4 class="text-xl font-display font-bold text-white mt-8 mb-4 border-t border-brand/30 pt-4">CREDIT TRANSFER</h4>
+                    <div class="grid grid-cols-2 gap-4">
+                        <label class="cursor-pointer border border-accent-green bg-accent-green/5 p-4 flex items-center gap-3 transition-all hover:bg-accent-green/10">
+                            <input type="radio" name="payment-method" value="COD" checked class="accent-accent-green w-5 h-5">
+                            <span class="text-accent-green font-bold tracking-wider">COD (PHYSICAL)</span>
+                        </label>
+                        <label class="cursor-not-allowed border border-gray-800 bg-black p-4 flex items-center gap-3 opacity-50">
+                            <input type="radio" name="payment-method" value="Card" disabled class="w-5 h-5">
+                            <span class="text-gray-500 font-mono">NET-LINK (OFFLINE)</span>
+                        </label>
+                    </div>
+                    
+                    <p id="checkout-error" class="text-brand text-sm hidden font-bold"></p>
+                </form>
+            </div>
+
+            <!-- Right Side: Summary -->
+            <div class="w-full md:w-1/3 bg-black border-l border-brand/30 p-8 flex flex-col relative overflow-hidden">
+                <div class="absolute inset-0 bg-brand/5 pointer-events-none"></div>
+                <h4 class="text-xl font-display font-bold text-white mb-6 relative z-10">MANIFEST</h4>
+                <div id="checkout-summary-list" class="flex-grow overflow-y-auto space-y-4 mb-6 pr-2 relative z-10">
+                    <!-- Items injected here -->
+                </div>
+
+                <div class="space-y-3 pt-6 border-t border-brand/30 relative z-10">
+                    <div class="flex justify-between text-gray-400 text-sm font-mono">
+                        <span>SUB-TOTAL</span>
+                        <span id="summary-subtotal" class="text-white">₹0.00</span>
+                    </div>
+                    <div class="flex justify-between text-gray-400 text-sm font-mono">
+                        <span>TELEPORT FEE</span>
+                        <span id="summary-shipping" class="text-accent-yellow">WAIVED</span>
+                    </div>
+                    <div class="flex justify-between items-end pt-4">
+                        <span class="text-white font-bold tracking-widest">TOTAL</span>
+                        <span id="summary-total" class="text-4xl font-display font-bold text-brand text-glow">₹0.00</span>
+                    </div>
+                    
+                    <div class="flex gap-2 mt-8">
+                        <button onclick="hideCheckoutModal()" class="flex-1 py-4 text-gray-500 hover:text-white transition-colors font-mono text-sm">ABORT</button>
+                        <button type="submit" form="shipping-form" class="flex-[2] bg-brand text-black font-black hover:bg-white transition-colors py-4 skew-x-[-5deg] shadow-red-glow">
+                            <span class="block skew-x-[5deg]">EXECUTE</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hero Section -->
+    <section id="home" class="relative min-h-screen flex items-center justify-center pt-20 overflow-hidden">
+        <div class="relative z-10 text-center px-4 max-w-6xl mx-auto">
+            <div class="inline-block border border-brand/50 px-6 py-2 bg-brand/10 backdrop-blur-md mb-8 animate-float">
+                <span class="text-brand font-bold tracking-[0.5em] text-xs font-display">CYBERNETIC RETAIL v9.0</span>
+            </div>
+            
+            <h1 class="text-6xl md:text-9xl font-display font-black text-white mb-6 leading-none filter drop-shadow-[0_0_15px_rgba(255,0,0,0.5)]">
+                SCARLET<br>
+                <span class="text-gradient-red">STORM</span>
+            </h1>
+            
+            <p class="text-gray-400 text-xl md:text-2xl mb-12 max-w-2xl mx-auto font-light leading-relaxed font-body">
+                Premium curated gear from the <span class="text-brand font-bold">Crimson Sector</span>. Hyper-speed dropshipping with zero latency.
+            </p>
+            
+            <div class="flex flex-col sm:flex-row gap-6 justify-center">
+                <a href="#products" class="group relative px-10 py-5 bg-brand overflow-hidden skew-x-[-10deg] hover:bg-white transition-all duration-300 shadow-red-glow">
+                    <span class="relative text-black font-black text-xl block skew-x-[10deg] tracking-widest">INITIATE SHOPPING</span>
+                </a>
+                <a href="#features" class="group px-10 py-5 border border-white/20 text-white hover:border-accent-blue hover:text-accent-blue hover:bg-accent-blue/10 transition-all skew-x-[-10deg]">
+                    <span class="block skew-x-[10deg] font-bold text-xl tracking-widest">SYSTEM SPECS</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Products Section -->
+    <section id="products" class="py-32 relative">
+        <div class="absolute inset-0 bg-gradient-to-b from-transparent via-brand/5 to-transparent pointer-events-none"></div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center mb-20">
+                <h2 class="text-5xl font-display font-bold mb-4 text-white">TRENDING <span class="text-brand">ARTIFACTS</span></h2>
+                <div class="h-1 w-24 bg-brand mx-auto shadow-red-glow"></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="product-grid">
+                <!-- Products will be injected here -->
+                <p id="loading-products" class="col-span-full text-center text-brand animate-pulse font-mono text-xl">Scanning Digital Inventory...</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features 3D Section -->
+    <section id="features" class="py-24 relative overflow-hidden bg-black/60 border-t border-brand/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+                <div>
+                    <h2 class="text-4xl font-display font-bold mb-8 text-white">SYSTEM <span class="text-accent-blue">ADVANTAGES</span></h2>
+                    <div class="space-y-6">
+                        <!-- Feature 1: Red -->
+                        <div class="p-6 border-l-4 border-brand bg-white/5 hover:bg-brand/10 transition-colors group cursor-default">
+                            <div class="flex items-start gap-4">
+                                <div class="p-3 text-brand text-3xl font-mono">
+                                    >>
+                                </div>
+                                <div>
+                                    <h3 class="text-xl font-bold font-display text-white group-hover:text-brand transition-colors">Hyper-Velocity Shipping</h3>
+                                    <p class="text-gray-400 text-sm mt-2">Global logistics network delivering payloads at Mach 2 speeds.</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Feature 2: Blue -->
+                        <div class="p-6 border-l-4 border-accent-blue bg-white/5 hover:bg-accent-blue/10 transition-colors group cursor-default">
+                            <div class="flex items-start gap-4">
+                                <div class="p-3 text-accent-blue text-3xl font-mono">
+                                    [#]
+                                </div>
+                                <div>
+                                    <h3 class="text-xl font-bold font-display text-white group-hover:text-accent-blue transition-colors">Quantum Encryption</h3>
+                                    <p class="text-gray-400 text-sm mt-2">Military-grade protocols protecting your credits and data.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Feature 3: Green -->
+                        <div class="p-6 border-l-4 border-accent-green bg-white/5 hover:bg-accent-green/10 transition-colors group cursor-default">
+                            <div class="flex items-start gap-4">
+                                <div class="p-3 text-accent-green text-3xl font-mono">
+                                    {?}
+                                </div>
+                                <div>
+                                    <h3 class="text-xl font-bold font-display text-white group-hover:text-accent-green transition-colors">24/7 Neural Link</h3>
+                                    <p class="text-gray-400 text-sm mt-2">Our support AI and human hybrids are always online.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 3D Visualization Area -->
+                <div class="h-[400px] w-full relative flex items-center justify-center">
+                    <div class="absolute inset-0 bg-brand/10 rounded-full blur-[120px] animate-pulse"></div>
+                    <!-- Decorative CSS shape -->
+                    <div class="relative w-72 h-72 border border-brand/30 rounded-full animate-spin-slow flex items-center justify-center">
+                        <div class="w-56 h-56 border-2 border-dashed border-white/20 rounded-full animate-spin-reverse"></div>
+                        <div class="absolute text-8xl text-brand mix-blend-screen opacity-80 font-mono">--//--</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-black border-t border-white/10 pt-20 pb-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
+                <div class="col-span-1 md:col-span-2">
+                    <div class="flex items-center gap-2 mb-6">
+                        <!-- Custom SVG Icon for Logo in Footer -->
+                        <svg class="text-brand w-6 h-6" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                            <rect class="opacity-30" x="1" y="1" width="22" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+                            <path d="M7 7h10v10H7V7zm2 2v6h6V9H9z" fill="currentColor"/>
+                        </svg>
+                        <span class="font-display font-bold text-3xl tracking-wider text-white">AM<span class="text-brand">BER</span></span>
+                    </div>
+                    <p class="text-gray-500 max-w-md text-sm leading-relaxed">
+                        Forged in the fires of the digital revolution. We supply the vanguard of the future with elite equipment and apparel.
+                    </p>
+                </div>
+                <!-- ... (other footer columns) -->
+            </div>
+            <div class="border-t border-white/5 pt-8 text-center text-gray-700 text-xs font-mono">
+                <p>&copy; 2025 AMBER CORP. ALL RIGHTS RESERVED.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-8 right-8 bg-black text-white px-6 py-4 border-l-4 border-accent-green z-[110] flex items-center gap-4 toast shadow-lg shadow-accent-green/20">
+        <div id="toast-icon-bg" class="bg-accent-green/20 p-2 rounded-full text-accent-green font-mono">
+            [OK]
+        </div>
+        <div>
+            <h4 class="font-bold font-display text-sm uppercase tracking-wide">System Alert</h4>
+            <p id="toast-message" class="text-xs text-gray-300">Action executed successfully.</p>
+        </div>
+    </div>
+    
+    <!-- Scripts -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, getDocs, writeBatch, increment, updateDoc, deleteDoc, getDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Vars
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        let db;
+        let auth;
+        let userId = null;
+        let productsMap = new Map();
+        let currentCartItems = []; 
+
+        const cartCountEl = document.getElementById('cart-count');
+        const productGrid = document.getElementById('product-grid');
+        const loadingProductsEl = document.getElementById('loading-products');
+        
+        // --- 1. FIREBASE INIT ---
+        async function initFirebase() {
+            if (!firebaseConfig.apiKey) return;
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            try {
+                if (initialAuthToken) await signInWithCustomToken(auth, initialAuthToken);
+                else await signInAnonymously(auth);
+            } catch (e) { console.error(e); }
+                
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    userId = user.uid;
+                    updateAuthUI(user);
+                    listenToProducts();
+                    listenToCart();
+                } else {
+                    userId = null;
+                    updateAuthUI(null);
+                }
+            });
+        }
+
+        window.handleSignOut = async () => {
+            try {
+                await signOut(auth);
+                showToast('Signed Out', 'Security protocols initiated.', 'bg-brand/20', 'text-brand');
+            } catch(e) {
+                console.error("Sign out error:", e);
+                showToast('Error', 'Sign out failed.', 'bg-brand/20', 'text-brand');
+            }
+        }
+
+        function updateAuthUI(user) {
+            const loginBtn = document.getElementById('login-button');
+            const userMenu = document.getElementById('user-menu');
+            const userIdDisplay = document.getElementById('user-id-display');
+            
+            if (user && !user.isAnonymous && user.email) {
+                loginBtn.classList.add('hidden');
+                userMenu.classList.remove('hidden');
+                userIdDisplay.innerText = user.email.split('@')[0].toUpperCase();
+            } else {
+                loginBtn.classList.remove('hidden');
+                userMenu.classList.add('hidden');
+            }
+        }
+
+        // --- 2. PRODUCT LOGIC ---
+        const PUBLIC_PRODUCTS_PATH = `/artifacts/${appId}/public/data/products`;
+        
+        function listenToProducts() {
+            if (!db) return;
+            const productColRef = collection(db, PUBLIC_PRODUCTS_PATH);
+            onSnapshot(productColRef, (snapshot) => {
+                const productsList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderProducts(productsList);
+            }, (error) => {
+                loadingProductsEl.innerText = "Connection Interrupted.";
+            });
+        }
+
+        function renderProducts(productsData) {
+            productGrid.innerHTML = '';
+            loadingProductsEl.style.display = 'none';
+
+            if (productsData.length === 0) {
+                productGrid.innerHTML = '<div class="col-span-full text-center py-20"><p class="text-6xl text-gray-800 mb-4 font-mono">[EMPTY]</p><p class="text-gray-500 font-mono">System Inventory Empty.</p></div>';
+                return;
+            }
+
+            productsData.forEach(product => {
+                productsMap.set(product.id, product);
+                
+                // Card specific colors based on category
+                let accentColor = 'text-brand';
+                if(product.category === 'Tech') accentColor = 'text-accent-blue';
+                if(product.category === 'Audio') accentColor = 'text-accent-yellow';
+
+                // Image placeholder logic
+                const placeholderText = product.icon.toUpperCase().replace(/\s/g, '+');
+                // Using a dark background and red text for the visual placeholder
+                const imgUrl = `https://placehold.co/400x288/1a0000/ff3333?text=${encodeURIComponent(placeholderText)}&font=roboto&fontsize=40`;
+
+                const card = document.createElement('div');
+                card.className = `tilt-card group relative bg-black border border-white/10 transition-all duration-500 overflow-hidden rounded`;
+                
+                card.innerHTML = `
+                    <!-- Product Image Placeholder (Now a dynamic image) -->
+                    <div class="product-image-placeholder h-72 w-full relative border-b border-white/5 overflow-hidden">
+                        <div class="absolute top-2 right-2 px-2 py-1 bg-white/5 text-[10px] font-bold tracking-widest text-gray-400 uppercase z-10">${product.category}</div>
+                        <img src="${imgUrl}" alt="${product.name}" 
+                            class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 tilt-content"
+                            onerror="this.onerror=null; this.src='https://placehold.co/400x288/1a0000/ff0000?text=IMAGE+ERROR';"
+                        >
+                    </div>
+
+                    <div class="p-6 relative z-10 bg-black">
+                        <div class="flex justify-between items-start mb-6 tilt-content">
+                            <h3 class="text-xl font-bold font-display text-white leading-none tracking-wide group-hover:text-brand transition-colors">${product.name}</h3>
+                            <span class="text-lg font-bold ${accentColor}">₹${product.price.toFixed(2)}</span>
+                        </div>
+                        
+                        <div class="flex gap-0 tilt-content">
+                            <button data-product-id="${product.id}" class="add-to-cart-btn flex-1 bg-white/5 hover:bg-white hover:text-black border-r border-white/10 text-white py-4 font-bold text-xs transition-all uppercase tracking-widest">
+                                ADD TO CART
+                            </button>
+                            <button data-product-id="${product.id}" class="buy-now-btn flex-1 bg-brand hover:bg-brand-glow text-black py-4 font-black text-xs transition-all uppercase tracking-widest shadow-red-glow">
+                                BUY NOW
+                            </button>
+                        </div>
+                    </div>
+                `;
+                card.addEventListener('mousemove', handleTilt);
+                card.addEventListener('mouseleave', resetTilt);
+                productGrid.appendChild(card);
+            });
+            
+            // Re-attach listeners
+            document.querySelectorAll('.add-to-cart-btn').forEach(btn => 
+                btn.addEventListener('click', (e) => addToCart(e.currentTarget.getAttribute('data-product-id'), false)));
+            document.querySelectorAll('.buy-now-btn').forEach(btn => 
+                btn.addEventListener('click', (e) => addToCart(e.currentTarget.getAttribute('data-product-id'), true)));
+        }
+
+        // --- 3. CART & CHECKOUT ---
+        
+        async function addToCart(productId, isBuyNow) {
+            if (!userId) { toggleAuthModal(false); return; }
+            
+            const product = productsMap.get(productId);
+            const cartRef = doc(db, `/artifacts/${appId}/users/${userId}/cart`, productId);
+            
+            try {
+                await runTransaction(db, async (t) => {
+                    const snap = await t.get(cartRef);
+                    const qty = snap.exists() ? snap.data().quantity + 1 : 1;
+                    t.set(cartRef, { productId, name: product.name, price: product.price, quantity: qty });
+                });
+                
+                if (isBuyNow) { 
+                    showToast('Initiating Purchase', 'Redirecting to secure gateway...', 'bg-accent-yellow/20', 'text-accent-yellow', '[WAIT]');
+                    toggleCartModal(); 
+                } else {
+                    showToast('Item Acquired', 'Added to inventory.', 'bg-accent-green/20', 'text-accent-green', '[OK]');
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        function listenToCart() {
+            if (!db || !userId) return;
+            onSnapshot(collection(db, `/artifacts/${appId}/users/${userId}/cart`), (snap) => {
+                let totalItems = 0;
+                currentCartItems = [];
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    totalItems += d.quantity;
+                    currentCartItems.push({ id: doc.id, ...d });
+                });
+                cartCountEl.innerText = totalItems;
+                renderCartItems();
+            });
+        }
+
+        function renderCartItems() {
+            const list = document.getElementById('cart-items-list');
+            const totalEl = document.getElementById('cart-total');
+            list.innerHTML = '';
+            let total = 0;
+
+            if(currentCartItems.length === 0) {
+                list.innerHTML = '<p class="text-gray-600 text-center font-mono text-xs">STATUS: VOID</p>';
+            } else {
+                currentCartItems.forEach(item => {
+                    total += item.price * item.quantity;
+                    const div = document.createElement('div');
+                    div.className = 'flex justify-between items-center bg-white/5 p-4 rounded border border-white/5 hover:border-brand/30 transition-colors';
+                    div.innerHTML = `
+                        <div class="text-sm">
+                            <div class="font-bold text-white tracking-wide">${item.name}</div>
+                            <div class="text-gray-500 text-xs font-mono mt-1">QTY: ${item.quantity} | UNIT: ₹${item.price}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-bold text-brand">₹${(item.price * item.quantity).toFixed(2)}</div>
+                            <button onclick="removeCartItem('${item.id}')" class="text-[10px] text-gray-500 hover:text-white mt-1 uppercase tracking-wider">Eject</button>
+                        </div>
+                    `;
+                    list.appendChild(div);
+                });
+            }
+            totalEl.innerText = '₹' + total.toFixed(2);
+        }
+
+        // --- 4. ADMIN & HELPERS (Cleanup: only cart removal remains) ---
+        
+        window.removeCartItem = async (id) => {
+            await deleteDoc(doc(db, `/artifacts/${appId}/users/${userId}/cart`, id));
+        }
+
+        // --- 5. UI TOGGLES ---
+        window.toggleCartModal = () => {
+            document.getElementById('cart-modal').classList.toggle('pointer-events-none');
+            document.getElementById('cart-sidebar').classList.toggle('show');
+            document.getElementById('cart-backdrop').classList.toggle('opacity-0');
+        }
+        window.toggleAuthModal = (signUp) => {
+            // Simple toggle logic reusing existing elements
+            const modal = document.getElementById('auth-modal');
+            modal.classList.toggle('hidden');
+            const title = document.getElementById('auth-title');
+            const btn = document.getElementById('auth-submit-btn').querySelector('span');
+            if(signUp) { 
+                title.innerHTML = 'NEW <span class="text-brand">IDENTITY</span>'; 
+                btn.innerText = 'REGISTER'; 
+                document.getElementById('auth-toggle-text').innerText = 'Existing Operative?';
+                document.getElementById('auth-toggle-btn').innerText = 'System Entry';
+                document.getElementById('auth-toggle-btn').onclick = () => toggleAuthModal(false);
+            }
+            else { 
+                title.innerHTML = 'SYSTEM <span class="text-brand">ENTRY</span>'; 
+                btn.innerText = 'AUTHENTICATE';
+                document.getElementById('auth-toggle-text').innerText = 'Unregistered Entity?';
+                document.getElementById('auth-toggle-btn').innerText = 'Initialize Registration';
+                document.getElementById('auth-toggle-btn').onclick = () => toggleAuthModal(true);
+            }
+            window.handleAuthSubmit = async () => {
+                const e = document.getElementById('auth-email').value;
+                const p = document.getElementById('auth-password').value;
+                try {
+                    if(signUp) await createUserWithEmailAndPassword(auth, e, p);
+                    else await signInWithEmailAndPassword(auth, e, p);
+                    modal.classList.add('hidden');
+                    showToast('Access Granted', 'Welcome back, Operative.', 'bg-accent-green/20', 'text-accent-green', '[AUTH]');
+                } catch(err) {
+                    showToast('Access Denied', err.message, 'bg-brand/20', 'text-brand', '[ERR]');
+                }
+            }
+        }
+        window.showCheckoutModal = () => {
+            if(currentCartItems.length === 0) {
+                showToast('Cart Empty', 'Please add items before proceeding.', 'bg-brand/20', 'text-brand', '[ERR]');
+                return;
+            }
+            toggleCartModal();
+            document.getElementById('checkout-modal').classList.remove('hidden');
+            // Render summary logic...
+            const list = document.getElementById('checkout-summary-list');
+            list.innerHTML = '';
+            let total = 0;
+            currentCartItems.forEach(item => {
+                total += item.price * item.quantity;
+                const div = document.createElement('div');
+                div.className = 'flex justify-between border-b border-brand/20 pb-2';
+                div.innerHTML = `<span class="text-gray-400 font-mono text-sm">${item.name} x${item.quantity}</span><span class="text-white font-bold">₹${(item.price*item.quantity).toFixed(2)}</span>`;
+                list.appendChild(div);
+            });
+            document.getElementById('summary-subtotal').innerText = '₹'+total.toFixed(2);
+            document.getElementById('summary-total').innerText = '₹'+total.toFixed(2);
+        }
+        window.hideCheckoutModal = () => document.getElementById('checkout-modal').classList.add('hidden');
+        
+        window.handlePurchase = async () => {
+            // Mock purchase
+            const batch = writeBatch(db);
+            currentCartItems.forEach(i => batch.delete(doc(db, `/artifacts/${appId}/users/${userId}/cart`, i.id)));
+            await batch.commit();
+            hideCheckoutModal();
+            showToast('Transaction Complete', 'Goods dispatched to sector.', 'bg-accent-blue/20', 'text-accent-blue', '[SENT]');
+        }
+
+        // --- 6. VISUALS (THREE.JS & TILT) ---
+        function handleTilt(e) {
+            const card = e.currentTarget;
+            const rect = card.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const centerX = rect.width / 2;
+            const centerY = rect.height / 2;
+            const rotateX = ((y - centerY) / centerY) * -10;
+            const rotateY = ((x - centerX) / centerX) * 10;
+            card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.05, 1.05, 1.05)`;
+        }
+        function resetTilt(e) {
+            e.currentTarget.style.transform = `perspective(1000px) rotateX(0) rotateY(0) scale3d(1, 1, 1)`;
+        }
+
+        function showToast(title, msg, bg, txt, iconText = '[i]') {
+            const t = document.getElementById('toast');
+            t.querySelector('h4').innerText = title;
+            document.getElementById('toast-message').innerText = msg;
+            document.getElementById('toast-icon-bg').className = `p-2 rounded-full ${bg} ${txt} font-mono`;
+            document.getElementById('toast-icon-bg').innerText = iconText;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initFirebase();
+            
+            // Three.js Background with Rolling Grid & Particles
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            
+            // Red Fog
+            scene.fog = new THREE.FogExp2(0x1a0000, 0.0025);
+
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 30;
+            camera.position.y = 10;
+            
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            // 1. Rolling Grid Floor
+            const gridHelper = new THREE.GridHelper(200, 50, 0xff0000, 0x330000);
+            gridHelper.position.y = -10;
+            scene.add(gridHelper);
+
+            // 2. Floating Geometries
+            const shapes = [];
+            const geometries = [
+                new THREE.IcosahedronGeometry(1),
+                new THREE.OctahedronGeometry(1),
+                new THREE.TetrahedronGeometry(1)
+            ];
+            const colors = [0xff0000, 0xff3333, 0xcc0000];
+
+            for(let i=0; i<50; i++) {
+                const geo = geometries[Math.floor(Math.random() * geometries.length)];
+                const mat = new THREE.MeshBasicMaterial({ 
+                    color: colors[Math.floor(Math.random() * colors.length)], 
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.15 
+                });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(
+                    (Math.random() - 0.5) * 100,
+                    (Math.random() - 0.5) * 60,
+                    (Math.random() - 0.5) * 100
+                );
+                scene.add(mesh);
+                shapes.push({ mesh, speed: Math.random() * 0.02 });
+            }
+
+            // 3. Particle Rain
+            const particlesGeo = new THREE.BufferGeometry();
+            const particlesCount = 1000;
+            const posArray = new Float32Array(particlesCount * 3);
+            for(let i=0; i<particlesCount*3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 150;
+            }
+            particlesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const particlesMat = new THREE.PointsMaterial({ size: 0.1, color: 0xff0000, transparent: true, opacity: 0.5 });
+            const particlesMesh = new THREE.Points(particlesGeo, particlesMat);
+            scene.add(particlesMesh);
+
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                // Rotate shapes
+                shapes.forEach(obj => {
+                    obj.mesh.rotation.x += obj.speed;
+                    obj.mesh.rotation.y += obj.speed;
+                });
+
+                // Move grid simulation
+                gridHelper.position.z += 0.05;
+                if(gridHelper.position.z > 2) gridHelper.position.z = 0;
+
+                // Particle fall
+                particlesMesh.rotation.y += 0.001;
+                particlesMesh.position.y -= 0.05;
+                if(particlesMesh.position.y < -10) particlesMesh.position.y = 10;
+
+                renderer.render(scene, camera);
+            }
+            animate();
+            
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth/window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        });
+        
+        // Dynamic CSS for animations
+        const style = document.createElement('style');
+        style.innerText = `
+            @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+            @keyframes spin-reverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+            .animate-spin-slow { animation: spin-slow 20s linear infinite; }
+            .animate-spin-reverse { animation: spin-reverse 15s linear infinite; }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
